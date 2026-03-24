@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GeoGuard X</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-left">
+      <div class="logo">GeoGuard<span>X</span></div>
+      <div class="tagline">AI-Powered Smart Damage Detection</div>
+    </div>
+    <div class="nav-right">
+      <div class="model-badge">MODEL: YOLOv8-Seg</div>
+      <div class="status-pill" id="statusPill">READY</div>
+    </div>
+  </nav>
+
+  <!-- APP -->
+  <div class="app">
+
+    <!-- LEFT PANEL -->
+    <div class="panel left-panel">
+      <div class="panel-title">// Input</div>
+
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+        <span class="upload-icon">🛰️</span>
+        <strong>Upload Satellite Image</strong>
+        <p>Drag & drop or click to browse<br>.jpg .png .tif</p>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" />
+
+      <div class="select-group">
+        <label>DISASTER TYPE</label>
+        <select id="disasterType">
+          <option>Flood</option>
+          <option>Earthquake</option>
+          <option>Cyclone / Hurricane</option>
+          <option>Wildfire</option>
+          <option>Tsunami</option>
+          <option>Landslide</option>
+        </select>
+      </div>
+
+      <button class="btn btn-primary" id="runBtn" onclick="runAnalysis()">▶ RUN ANALYSIS</button>
+
+      <!-- Legend -->
+      <div class="legend-box">
+        <div class="panel-title">// Damage Legend</div>
+        <div class="legend-item">
+          <span class="dot critical"></span>
+          <div><strong>Critical</strong><p>Structure fully destroyed or submerged</p></div>
+        </div>
+        <div class="legend-item">
+          <span class="dot moderate"></span>
+          <div><strong>Moderate</strong><p>Significant damage, repairable</p></div>
+        </div>
+        <div class="legend-item">
+          <span class="dot minor"></span>
+          <div><strong>Minor</strong><p>Minimal damage, largely intact</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER PANEL -->
+    <div class="panel center-panel">
+      <div class="view-tabs">
+        <div class="tab active" onclick="switchTab(this,'before-after')">BEFORE / AFTER</div>
+        <div class="tab" onclick="switchTab(this,'damage-map')">DAMAGE MAP</div>
+        <div class="tab" onclick="switchTab(this,'overlay')">OVERLAY</div>
+      </div>
+
+      <!-- Before / After -->
+      <div class="view active-view" id="before-after">
+        <div class="img-pair">
+          <div class="img-box">
+            <div class="img-label">PRE-DISASTER</div>
+            <div class="placeholder" id="prePlaceholder">Upload an image to begin</div>
+            <img id="preImg" />
+          </div>
+          <div class="img-box">
+            <div class="img-label">POST-DISASTER</div>
+            <div class="placeholder" id="postPlaceholder">Run analysis to see result</div>
+            <canvas id="postCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Damage Map -->
+      <div class="view" id="damage-map">
+        <div class="img-box full">
+          <div class="img-label">AI DAMAGE MAP — YOLOv8 Detection Output</div>
+          <div class="placeholder" id="mapPlaceholder">Run analysis to generate damage map</div>
+          <canvas id="mapCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Overlay -->
+      <div class="view" id="overlay">
+        <div class="img-box full">
+          <div class="img-label">SEGMENTATION OVERLAY</div>
+          <div class="placeholder" id="overlayPlaceholder">Run analysis to see overlay</div>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label" id="progressLabel">Initializing...</div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+
+      <!-- Log -->
+      <div class="log-panel" id="logPanel">
+        <div class="log-entry default">
+          <span class="ts">--:--:--</span><span>System ready. Upload an image to begin.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="panel right-panel">
+      <div class="panel-title">// Damage Metrics</div>
+
+      <div class="metric-card accent">
+        <div class="metric-label">AREA ANALYZED</div>
+        <div class="metric-value" id="metArea">—</div>
+        <div class="metric-sub">km² total coverage</div>
+      </div>
+      <div class="metric-card critical">
+        <div class="metric-label">CRITICAL DAMAGE</div>
+        <div class="metric-value" id="metCritical">—</div>
+        <div class="metric-sub">Fully destroyed structures</div>
+      </div>
+      <div class="metric-card moderate">
+        <div class="metric-label">MODERATE DAMAGE</div>
+        <div class="metric-value" id="metModerate">—</div>
+        <div class="metric-sub">Significant but repairable</div>
+      </div>
+      <div class="metric-card minor">
+        <div class="metric-label">MINOR / INTACT</div>
+        <div class="metric-value" id="metMinor">—</div>
+        <div class="metric-sub">Largely undamaged</div>
+      </div>
+
+      <div class="panel-title">// Distribution</div>
+      <div class="bar-row">
+        <label>Critical</label>
+        <div class="bar-track"><div class="bar-fill critical" id="barCritical"></div></div>
+        <span id="barCriticalPct">0%</span>
+      </div>
+      <div class="bar-row">
+        <label>Moderate</label>
+        <div class="bar-track"><div class="bar-fill moderate" id="barModerate"></div></div>
+        <span id="barModeratePct">0%</span>
+      </div>
+      <div class="bar-row">
+        <label>Minor</label>
+        <div class="bar-track"><div class="bar-fill minor" id="barMinor"></div></div>
+        <span id="barMinorPct">0%</span>
+      </div>
+
+      <div class="panel-title">// Infrastructure</div>
+      <div class="infra-grid">
+        <div class="infra-card"><div class="infra-label">BUILDINGS</div><div class="infra-value" id="metBuildings">—</div></div>
+        <div class="infra-card"><div class="infra-label">ROADS (km)</div><div class="infra-value" id="metRoads">—</div></div>
+        <div class="infra-card"><div class="infra-label">FLOODED %</div><div class="infra-value" id="metFlooded">—</div></div>
+        <div class="infra-card"><div class="infra-label">CONFIDENCE</div><div class="infra-value" id="metConf">—</div></div>
+      </div>
+
+      <button class="btn btn-report" onclick="showReport()">📄 GENERATE REPORT</button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <span>GeoGuard X — AI/ML + IT + Civil Engineering</span>
+    <span class="tech-tags">YOLOv8 · OpenCV · Flask · Python</span>
+  </footer>
+
+  <!-- Report Modal -->
+  <div class="modal-overlay" id="reportModal">
+    <div class="modal">
+      <button class="modal-close" onclick="document.getElementById('reportModal').classList.remove('show')">✕</button>
+      <h2>📄 Damage Assessment Report</h2>
+      <p id="reportMeta"></p>
+      <div id="reportContent"></div>
+      <button class="btn btn-primary" style="margin-top:1rem;" onclick="downloadReport()">⬇ Download Report</button>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
